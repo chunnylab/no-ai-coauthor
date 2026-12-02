@@ -1,0 +1,50 @@
+# Fails when a commit or a pull request credits an AI tool as a co-author.
+name: no-ai-attribution
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  no-ai-attribution:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EVENT_NAME: ${{ github.event_name }}
+      PUSH_COMMITS: ${{ tojson(github.event.commits) }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - run: |
+          repo="$GITHUB_REPOSITORY"
+          bad=0
+          report() { echo "::error title=AI attribution found::$1"; bad=1; }
+          # Add domains to the second pattern, separated by |, to block more tools.
+          verdict='.commit | [
+            (.message | test("(?im)^co-authored-by:")),
+            ([.author.email, .committer.email] | any(test("@anthropic\\.com$"; "i")))] | @tsv'
+
+          if [ "$EVENT_NAME" = pull_request ]; then
+            body=$(gh api "repos/$repo/pulls/$PR_NUMBER" --jq '.body // ""')
+            if printf '%s' "$body" | jq -e 'test("(?im)^co-authored-by:")' >/dev/null; then
+              report "The description of pull request #$PR_NUMBER has a Co-authored-by trailer. GitHub copies it into the squash commit."
+            fi
+            shas=$(gh api --paginate "repos/$repo/pulls/$PR_NUMBER/commits" --jq '.[].sha')
+          else
+            shas=$(printf '%s' "$PUSH_COMMITS" | jq -r '.[].id')
+            if jq -e 'length >= 2048' <<<"$PUSH_COMMITS" >/dev/null; then
+              report "The push has 2048 commits or more, which is all the event reports. Check the commits another way."
+            fi
+          fi
+
+          for sha in $shas; do
+            if ! result=$(gh api "repos/$repo/commits/$sha" --jq "$verdict"); then
+              report "Could not read commit $sha"
+              continue
+            fi
+            trailer=${result%	*}
+            address=${result#*	}
+            [ "$trailer" != true ] || report "Commit $sha has a Co-authored-by trailer"
+            [ "$address" != true ] || report "Commit $sha has an author or committer address on a blocked domain"
+          done
+          exit "$bad"

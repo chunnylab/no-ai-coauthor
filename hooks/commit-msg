@@ -1,0 +1,21 @@
+#!/bin/sh
+# GitHub lists every Co-authored-by address as a contributor, so a commit that
+# carries the trailer hands the tool a place on the repository page.
+
+same_file() {
+	a=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)/$(basename "$1")
+	b=$(cd "$(dirname "$2")" 2>/dev/null && pwd -P)/$(basename "$2")
+	[ "$a" = "$b" ]
+}
+
+# A global hooks path hides the repository's own hooks, so run that one too,
+# unless this file is that hook.
+own=$(git rev-parse --git-common-dir)/hooks/commit-msg
+if [ -x "$own" ] && ! same_file "$own" "$0"; then
+	"$own" "$@" || exit
+fi
+
+if grep -qiE '^[[:space:]]*co-authored-by:' "$1"; then
+	echo "commit rejected: remove the Co-authored-by trailer (GitHub counts it as a contributor)" >&2
+	exit 1
+fi

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Last stop before commits leave the machine. It catches what commit-msg could
+# not see: commits made with --no-verify, and author or committer addresses.
+# Separate multiple domains with | (for example: 'anthropic\.com|example\.com').
+blocked='anthropic\.com'
+zero=0000000000000000000000000000000000000000
+
+same_file() {
+	a=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)/$(basename "$1")
+	b=$(cd "$(dirname "$2")" 2>/dev/null && pwd -P)/$(basename "$2")
+	[ "$a" = "$b" ]
+}
+
+own=$(git rev-parse --git-common-dir)/hooks/pre-push
+if [ -x "$own" ] && ! same_file "$own" "$0"; then
+	"$own" "$@" || exit
+fi
+
+while read -r _ new _; do
+	[ "$new" != "$zero" ] || continue
+	git rev-list "$new" --not --remotes | while read -r c; do
+		if git log -1 --format=%B "$c" | grep -qiE '^[[:space:]]*co-authored-by:'; then
+			echo "push rejected: $c has a Co-authored-by trailer" >&2
+			exit 1
+		fi
+		addr=$(git log -1 --format='%ae%n%ce' "$c" | grep -iE "@($blocked)\$" | head -n 1)
+		[ -z "$addr" ] || {
+			echo "push rejected: $c lists $addr as author or committer" >&2
+			exit 1
+		}
+	done || exit 1
+done
