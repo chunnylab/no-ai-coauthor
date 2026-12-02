@@ -1,18 +1,16 @@
 # no-ai-coauthor
 
-Global Git hooks that block `Co-authored-by` trailers and AI author/committer emails across every repository on your machine.
+Keep AI coding assistants off your GitHub **Contributors** list across every repository on your machine.
 
-## Why Use This
+Many AI tools automatically append a `Co-authored-by` line to commit messages. GitHub reads that line and adds the AI tool as a contributor on your repository page. **no-ai-coauthor** stops that before it ever reaches GitHub.
 
-- **One install for every repo**: Sets global `core.hooksPath` so existing repositories and future clones are covered automatically.
-- **Keeps your repo hooks working**: Runs each repository's own `commit-msg` and `pre-push` hooks (including Git worktrees) before checking trailers.
-- **Two local layers**: `commit-msg` rejects `Co-authored-by` trailers at commit time, and `pre-push` catches commits created with `--no-verify` or AI email domains (`@anthropic.com`).
-- **Optional GitHub enforcement**: Includes a GitHub Actions workflow and `ruleset` command to block `Co-authored-by` trailers in pushed commits and PR descriptions on GitHub.
-- **Zero runtime dependencies**: Uses plain `git` and POSIX `sh` (via Git Bash on Windows) with one-line installers for macOS, Linux, and Windows.
+| Before | After |
+| :---: | :---: |
+| ![Before: AI listed in GitHub Contributors](assets/before.png) | ![After: Clean GitHub Contributors list](assets/after.png) |
 
-## Install
+## Install in One Command
 
-Requires `git`. On Windows, Git for Windows includes Git Bash for running the hooks.
+Run once on your machine. Every existing repository and future clone is covered automatically.
 
 **macOS / Linux:**
 
@@ -25,6 +23,16 @@ curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/insta
 ```powershell
 irm https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/install.ps1 | iex
 ```
+
+Requires `git`. On Windows, Git for Windows provides everything needed.
+
+## Why Use This
+
+- **Set up once, works everywhere**: Protects every repository on your machine with a single command.
+- **Safe with existing project setups**: Any hooks already inside a repository continue to run normally.
+- **Catches mistakes before they go public**: Blocks `Co-authored-by` trailers at commit time and double-checks again before `git push`.
+- **Works on macOS, Linux, and Windows**: No Node.js, Python, or extra runtime required.
+- **Optional team protection on GitHub**: Includes a ready-to-use GitHub check to block AI co-author lines in pull requests and commits from any contributor.
 
 ## Verify or Uninstall
 
@@ -47,20 +55,20 @@ curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/insta
 .\install.ps1 uninstall
 ```
 
-## Commands
+## Optional: Protect Your GitHub Repository
 
-- `hooks`: install global `commit-msg` and `pre-push` hooks (`core.hooksPath`)
-- `check`: verify whether the hooks are active in the current repository
-- `uninstall`: remove the global hooks and unset `core.hooksPath`
-- `workflow`: add the GitHub Actions check to `.github/workflows/no-ai-attribution.yml`
-- `ruleset`: require the `no-ai-attribution` check on the default branch (needs `gh`)
-
-## GitHub Enforcement (Optional)
-
-Run inside any GitHub repository to block `Co-authored-by` trailers in commits and PR descriptions on GitHub:
+If you collaborate with a team, you can also block AI co-author lines directly on GitHub (requires `gh` CLI):
 
 ```sh
 ./install.sh workflow
 git add .github/workflows/no-ai-attribution.yml && git commit -m "ci: block AI co-author trailers" && git push
 ./install.sh ruleset
 ```
+
+## Commands
+
+- `hooks`: Install protection globally for all repositories
+- `check`: Verify whether protection is active
+- `uninstall`: Remove global protection
+- `workflow`: Add the GitHub check to the current repository
+- `ruleset`: Enforce the GitHub check on the default branch
