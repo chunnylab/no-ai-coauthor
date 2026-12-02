@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoSlug = if ($env:NO_AI_COAUTHOR_REPO) { $env:NO_AI_COAUTHOR_REPO } else { "chunnylab/no-ai-coauthor" }
-$RepoRef  = if ($env:NO_AI_COAUTHOR_REF)  { $env:NO_AI_COAUTHOR_REF }  else { "main" }
+$RepoRef  = if ($env:NO_AI_COAUTHOR_REF)  { $env:NO_AI_COAUTHOR_REF }  else { "v1.0.0" }
 $RawBase  = "https://raw.githubusercontent.com/$RepoSlug/$RepoRef"
 
 $Here = $PSScriptRoot

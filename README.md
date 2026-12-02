@@ -6,7 +6,7 @@ Many AI tools automatically append a `Co-authored-by` line to commit messages. G
 
 | Without `no-ai-coauthor` | With `no-ai-coauthor` |
 | :---: | :---: |
-| ![Without no-ai-coauthor: AI listed in GitHub Contributors](assets/before.png) | ![With no-ai-coauthor: Clean GitHub Contributors list](assets/after.png) |
+| ![Without no-ai-coauthor: AI listed in GitHub Contributors](assets/without-protection.png) | ![With no-ai-coauthor: Clean GitHub Contributors list](assets/with-protection.png) |
 
 > **Note:** This prevents future commits from adding AI tools as contributors. Past commits that already carry a `Co-authored-by` line remain in Git history unless rewritten.
 
@@ -17,13 +17,13 @@ Run once on your machine. Every existing repository and future clone is covered 
 **macOS / Linux:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.sh | sh
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-irm https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.ps1 | iex
 ```
 
 Requires `git`. On Windows, Git for Windows provides everything needed.
@@ -41,8 +41,8 @@ Requires `git`. On Windows, Git for Windows provides everything needed.
 **macOS / Linux:**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/install.sh | sh -s -- check
-curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/main/install.sh | sh -s -- uninstall
+curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.sh | sh -s -- check
+curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.sh | sh -s -- uninstall
 ```
 
 **Windows (PowerShell) or from a local clone:**
@@ -67,6 +67,18 @@ git add .github/workflows/no-ai-attribution.yml && git commit -m "ci: block AI c
 ./install.sh ruleset
 ```
 
+## Security and Transparency
+
+- **Pinned release**: The install commands point to tag `v1.0.0` rather than a moving branch.
+- **No background process or auto-update**: After installation, only two plain shell scripts (`commit-msg` and `pre-push`) sit in `~/.config/git/hooks`. Nothing phones home or updates itself.
+- **Inspect locally first**: If you prefer not to pipe from a URL, clone the tag, read the files, and install from disk:
+
+```sh
+git clone --branch v1.0.0 --depth 1 https://github.com/chunnylab/no-ai-coauthor.git
+cd no-ai-coauthor
+./install.sh hooks
+```
+
 ## Commands
 
 - `hooks`: Install protection globally for all repositories
@@ -74,3 +86,7 @@ git add .github/workflows/no-ai-attribution.yml && git commit -m "ci: block AI c
 - `uninstall`: Remove global protection
 - `workflow`: Add the GitHub check to the current repository
 - `ruleset`: Enforce the GitHub check on the default branch
+
+## License
+
+[MIT](LICENSE)

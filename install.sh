@@ -3,7 +3,7 @@
 set -eu
 
 repo_slug=${NO_AI_COAUTHOR_REPO:-chunnylab/no-ai-coauthor}
-repo_ref=${NO_AI_COAUTHOR_REF:-main}
+repo_ref=${NO_AI_COAUTHOR_REF:-v1.0.0}
 raw_base="https://raw.githubusercontent.com/$repo_slug/$repo_ref"
 
 here=
