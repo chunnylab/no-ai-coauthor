@@ -4,9 +4,11 @@ Keep AI coding assistants off your GitHub **Contributors** list across every rep
 
 Many AI tools automatically append a `Co-authored-by` line to commit messages. GitHub reads that line and adds the AI tool as a contributor on your repository page. **no-ai-coauthor** stops that before it ever reaches GitHub.
 
-| Before | After |
+| Without `no-ai-coauthor` | With `no-ai-coauthor` |
 | :---: | :---: |
-| ![Before: AI listed in GitHub Contributors](assets/before.png) | ![After: Clean GitHub Contributors list](assets/after.png) |
+| ![Without no-ai-coauthor: AI listed in GitHub Contributors](assets/before.png) | ![With no-ai-coauthor: Clean GitHub Contributors list](assets/after.png) |
+
+> **Note:** This prevents future commits from adding AI tools as contributors. Past commits that already carry a `Co-authored-by` line remain in Git history unless rewritten.
 
 ## Install in One Command
 
