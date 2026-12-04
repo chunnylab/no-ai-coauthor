@@ -10,6 +10,16 @@ Many AI tools automatically append a `Co-authored-by` line to commit messages. G
 
 > **Note:** This prevents future commits from adding AI tools as contributors. Past commits that already carry a `Co-authored-by` line remain in Git history unless rewritten.
 
+## Worst-Case Scenario in the Future
+
+Right now, Claude is the main assistant adding a `Co-authored-by` trailer by default, so an unprotected repository usually shows one extra entry. Other providers can adopt the same practice at any time. If Copilot, Codex, Gemini, Cursor, Windsurf, Devin, Grok, and others start appending co-author trailers, your Contributors sidebar will fill up with tool accounts across every project you touch.
+
+<p align="center">
+  <img src="assets/worst-case.png" alt="Worst-case scenario: multiple AI coding assistants listed in GitHub Contributors" width="360">
+</p>
+
+Because **no-ai-coauthor** blocks any `Co-authored-by` trailer at commit and push time rather than matching one vendor's name, installing it once protects your repositories against future AI tools as well.
+
 ## Install in One Command
 
 Run once on your machine. Every existing repository and future clone is covered automatically.
