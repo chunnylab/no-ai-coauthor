@@ -61,14 +61,31 @@ curl -fsSL https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/ins
 .\install.ps1 uninstall
 ```
 
+If you installed via `irm ... | iex` without cloning the repository, you can also run `check` or `uninstall` directly:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.ps1))) check
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/chunnylab/no-ai-coauthor/v1.0.0/install.ps1))) uninstall
+```
+
 ## Optional: Protect Your GitHub Repository
 
 If you collaborate with a team, you can also block AI co-author lines directly on GitHub (requires `gh` CLI):
+
+**macOS / Linux:**
 
 ```sh
 ./install.sh workflow
 git add .github/workflows/no-ai-attribution.yml && git commit -m "ci: block AI co-author trailers" && git push
 ./install.sh ruleset
+```
+
+**Windows (PowerShell):**
+
+```powershell
+.\install.ps1 workflow
+git add .github/workflows/no-ai-attribution.yml && git commit -m "ci: block AI co-author trailers" && git push
+.\install.ps1 ruleset
 ```
 
 ## Security and Transparency

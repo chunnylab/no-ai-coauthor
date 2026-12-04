@@ -12,7 +12,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       EVENT_NAME: ${{ github.event_name }}
-      PUSH_COMMITS: ${{ tojson(github.event.commits) }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
       - run: |
@@ -21,18 +20,17 @@ jobs:
           report() { echo "::error title=AI attribution found::$1"; bad=1; }
           # Add domains to the second pattern, separated by |, to block more tools.
           verdict='.commit | [
-            (.message | test("(?im)^co-authored-by:")),
+            (.message | test("(?im)^[ \\t]*co-authored-by:")),
             ([.author.email, .committer.email] | any(test("@anthropic\\.com$"; "i")))] | @tsv'
 
           if [ "$EVENT_NAME" = pull_request ]; then
-            body=$(gh api "repos/$repo/pulls/$PR_NUMBER" --jq '.body // ""')
-            if printf '%s' "$body" | jq -e 'test("(?im)^co-authored-by:")' >/dev/null; then
+            if [ "$(gh api "repos/$repo/pulls/$PR_NUMBER" --jq '(.body // "") | test("(?im)^[ \\t]*co-authored-by:")')" = true ]; then
               report "The description of pull request #$PR_NUMBER has a Co-authored-by trailer. GitHub copies it into the squash commit."
             fi
             shas=$(gh api --paginate "repos/$repo/pulls/$PR_NUMBER/commits" --jq '.[].sha')
           else
-            shas=$(printf '%s' "$PUSH_COMMITS" | jq -r '.[].id')
-            if jq -e 'length >= 2048' <<<"$PUSH_COMMITS" >/dev/null; then
+            shas=$(jq -r '(.commits // [])[].id' "$GITHUB_EVENT_PATH")
+            if jq -e '(.commits // []) | length >= 2048' "$GITHUB_EVENT_PATH" >/dev/null; then
               report "The push has 2048 commits or more, which is all the event reports. Check the commits another way."
             fi
           fi

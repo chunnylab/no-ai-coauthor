@@ -45,7 +45,12 @@ function Fetch-File([string]$RelPath, [string]$Dest) {
     }
     $Url = "$RawBase/$RelPath"
     $Response = Invoke-WebRequest -Uri $Url -UseBasicParsing
-    Write-UnixFile $Response.Content $Dest
+    $RawContent = if ($Response.Content -is [byte[]]) {
+        [System.Text.Encoding]::UTF8.GetString($Response.Content)
+    } else {
+        [string]$Response.Content
+    }
+    Write-UnixFile $RawContent $Dest
 }
 
 function Show-Help {
@@ -74,6 +79,7 @@ switch ($Command.ToLowerInvariant()) {
             Write-Warning "replacing previous global core.hooksPath ($Prev)"
         }
         git config --global core.hooksPath "$HooksDirGit"
+        if ($LASTEXITCODE -ne 0) { throw "failed to set global core.hooksPath" }
         Write-Host "hooks installed for every repository on this machine, including future clones"
     }
     "uninstall" {
@@ -83,6 +89,7 @@ switch ($Command.ToLowerInvariant()) {
         $Prev = (git config --global --get core.hooksPath 2>$null)
         if ($Prev -eq $HooksDirGit) {
             git config --global --unset core.hooksPath 2>$null | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "failed to unset global core.hooksPath" }
         }
         Write-Host "hooks removed"
     }
@@ -95,11 +102,16 @@ switch ($Command.ToLowerInvariant()) {
         Require-Command "git"
         Require-Command "gh"
         $Remote = (git config --get remote.origin.url)
-        if ($Remote -notmatch '[:/]([^/]+/[^/]+?)(?:\.git)?$') {
+        if ($LASTEXITCODE -ne 0 -or -not $Remote) {
+            throw "failed to read origin remote URL"
+        }
+        $CleanRemote = $Remote -replace '\.git$', ''
+        if ($CleanRemote -notmatch '[:/]([^/]+/[^/]+)$') {
             throw "cannot find the GitHub repository in origin ($Remote)"
         }
         $Repo = $Matches[1]
-        $OldId = (gh api "repos/$Repo/rulesets" --jq ".[] | select(.name == `"$RulesetName`") | .id")
+        $OldId = @(gh api "repos/$Repo/rulesets" --jq ".[] | select(.name == `"$RulesetName`") | .id") | Select-Object -First 1
+        if ($LASTEXITCODE -ne 0) { throw "failed to query GitHub rulesets for $Repo" }
         $Body = @{
             name        = $RulesetName
             target      = "branch"
@@ -121,6 +133,7 @@ switch ($Command.ToLowerInvariant()) {
         } else {
             $Body | gh api -X POST "repos/$Repo/rulesets" --input - | Out-Null
         }
+        if ($LASTEXITCODE -ne 0) { throw "failed to update GitHub ruleset for $Repo" }
         Write-Host "ruleset active on the default branch of $Repo"
     }
     "check" {
@@ -129,15 +142,19 @@ switch ($Command.ToLowerInvariant()) {
         New-Item -ItemType Directory -Force -Path $TmpDir | Out-Null
         try {
             $MsgFile = Join-Path $TmpDir "msg"
+            $CleanFile = Join-Path $TmpDir "clean"
             Write-UnixFile "x`n`nCo-authored-by: x <x@x>`n" $MsgFile
+            Write-UnixFile "clean`n" $CleanFile
 
             $InRepo = $false
             git rev-parse --git-dir 2>$null | Out-Null
             if ($LASTEXITCODE -eq 0) { $InRepo = $true }
 
             if ($InRepo) {
+                git hook run commit-msg --ignore-missing -- "$CleanFile" 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "check requires Git 2.38+ (git hook run --ignore-missing)" }
                 git hook run commit-msg --ignore-missing -- "$MsgFile" 2>$null | Out-Null
-                $State = if ($LASTEXITCODE -eq 0) { "not active in this repository" } else { "active" }
+                $State = if ($LASTEXITCODE -eq 0) { "not active in this repository (run: .\install.ps1 hooks)" } else { "active" }
                 git config --local --get core.hooksPath 2>$null | Out-Null
                 if ($LASTEXITCODE -eq 0) {
                     Write-Warning "this repository sets its own core.hooksPath, which replaces the global hooks"
@@ -145,8 +162,11 @@ switch ($Command.ToLowerInvariant()) {
             } else {
                 $TmpRepo = Join-Path $TmpDir "repo"
                 git init -q "$TmpRepo"
+                if ($LASTEXITCODE -ne 0) { throw "failed to initialize temporary git repo" }
+                git -C "$TmpRepo" hook run commit-msg --ignore-missing -- "$CleanFile" 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "check requires Git 2.38+ (git hook run --ignore-missing)" }
                 git -C "$TmpRepo" hook run commit-msg --ignore-missing -- "$MsgFile" 2>$null | Out-Null
-                $State = if ($LASTEXITCODE -eq 0) { "not active" } else { "active" }
+                $State = if ($LASTEXITCODE -eq 0) { "not active (run: .\install.ps1 hooks)" } else { "active" }
             }
             Write-Host "hooks: $State"
         } finally {

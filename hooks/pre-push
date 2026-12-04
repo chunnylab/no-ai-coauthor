@@ -3,7 +3,6 @@
 # not see: commits made with --no-verify, and author or committer addresses.
 # Separate multiple domains with | (for example: 'anthropic\.com|example\.com').
 blocked='anthropic\.com'
-zero=0000000000000000000000000000000000000000
 
 same_file() {
 	a=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)/$(basename "$1")
@@ -11,14 +10,36 @@ same_file() {
 	[ "$a" = "$b" ]
 }
 
+is_zero_oid() {
+	case "$1" in
+		""|*[!0]*) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
+# Buffer stdin so a chained repository hook does not drain the pushed ref list.
+refs_file=$(mktemp)
+trap 'rm -f "$refs_file"' EXIT
+cat >"$refs_file"
+
 own=$(git rev-parse --git-common-dir)/hooks/pre-push
 if [ -x "$own" ] && ! same_file "$own" "$0"; then
-	"$own" "$@" || exit
+	"$own" "$@" <"$refs_file" || exit
 fi
 
-while read -r _ new _; do
-	[ "$new" != "$zero" ] || continue
-	git rev-list "$new" --not --remotes | while read -r c; do
+remote_scope="--remotes"
+if [ -n "${1:-}" ] && git remote get-url "$1" >/dev/null 2>&1; then
+	remote_scope="--remotes=$1"
+fi
+
+while read -r _ new _ remote_oid; do
+	is_zero_oid "$new" && continue
+	if is_zero_oid "$remote_oid"; then
+		commits=$(git rev-list "$new" --not "$remote_scope")
+	else
+		commits=$(git rev-list "$remote_oid..$new")
+	fi
+	for c in $commits; do
 		if git log -1 --format=%B "$c" | grep -qiE '^[[:space:]]*co-authored-by:'; then
 			echo "push rejected: $c has a Co-authored-by trailer" >&2
 			exit 1
@@ -28,5 +49,5 @@ while read -r _ new _; do
 			echo "push rejected: $c lists $addr as author or committer" >&2
 			exit 1
 		}
-	done || exit 1
-done
+	done
+done <"$refs_file"

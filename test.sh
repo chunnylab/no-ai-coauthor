@@ -52,6 +52,22 @@ commit -m chained || fail "commit with a repository hook rejected"
 [ -f own-hook ] || fail "repository hook did not run"
 ok "the repository's own hooks still run"
 
+printf '#!/bin/sh\ncat > own-push-stdin\n' >.git/hooks/pre-push
+chmod +x .git/hooks/pre-push
+commit --no-verify -m "$(trailer)"
+rejected git push -q origin main 2>"$HOME/err" || fail "pre-push bypassed when repository pre-push hook drained stdin"
+[ -s own-push-stdin ] || fail "repository pre-push hook did not receive stdin"
+git reset -q --hard HEAD~1
+rm .git/hooks/pre-push own-push-stdin
+ok "pre-push chains repository hook without losing stdin"
+
+git checkout -q -b temp-del
+git push -q origin temp-del || fail "clean branch push rejected"
+git push -q origin :temp-del || fail "branch deletion push rejected"
+git checkout -q main
+git branch -q -D temp-del
+ok "pre-push allows branch deletion"
+
 cp "$here/hooks/commit-msg" .git/hooks/commit-msg
 rejected commit -q -m "$(trailer)" 2>/dev/null || fail "hook placed in a repository did not reject"
 ok "the hook also works when copied into one repository's hooks folder"

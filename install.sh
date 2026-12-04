@@ -94,7 +94,8 @@ ruleset)
 	need_cmd git
 	need_cmd gh
 	remote=$(git config --get remote.origin.url)
-	repo=$(printf '%s' "$remote" | sed -nE 's#.*[:/]([^/]+/[^/]+?)(\.git)?$#\1#p')
+	clean=${remote%.git}
+	repo=$(printf '%s' "$clean" | sed -nE 's#.*[:/]([^/]+/[^/]+)$#\1#p')
 	[ -n "$repo" ] || { echo "cannot find the GitHub repository in origin ($remote)" >&2; exit 1; }
 	old=$(gh api "repos/$repo/rulesets" --jq ".[] | select(.name == \"$ruleset_name\") | .id")
 	body=$(printf '{
@@ -116,8 +117,14 @@ check)
 	tmp_dir=$(mktemp -d)
 	trap 'rm -rf "$tmp_dir"' EXIT
 	msg="$tmp_dir/msg"
+	clean_msg="$tmp_dir/clean"
 	printf 'x\n\nCo-authored-by: x <x@x>\n' >"$msg"
+	printf 'clean\n' >"$clean_msg"
 	if git rev-parse --git-dir >/dev/null 2>&1; then
+		if ! git hook run commit-msg --ignore-missing -- "$clean_msg" >/dev/null 2>&1; then
+			echo "check requires Git 2.38+ (git hook run --ignore-missing)" >&2
+			exit 1
+		fi
 		if git hook run commit-msg --ignore-missing -- "$msg" >/dev/null 2>&1; then
 			state="not active in this repository (run: ${0##*/} hooks)"
 		else
@@ -128,6 +135,10 @@ check)
 		fi
 	else
 		git init -q "$tmp_dir/repo"
+		if ! git -C "$tmp_dir/repo" hook run commit-msg --ignore-missing -- "$clean_msg" >/dev/null 2>&1; then
+			echo "check requires Git 2.38+ (git hook run --ignore-missing)" >&2
+			exit 1
+		fi
 		if git -C "$tmp_dir/repo" hook run commit-msg --ignore-missing -- "$msg" >/dev/null 2>&1; then
 			state="not active (run: ${0##*/} hooks)"
 		else
